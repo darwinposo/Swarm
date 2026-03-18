@@ -1,16 +1,64 @@
-dataDir: ao status
+# Swarm — Agent Orchestrator Configuration
+# Manages parallel Claude Code agents for the darwinposo/swarm repository
+
+dataDir: ~/.ao-sessions
 worktreeDir: ~/.worktrees
 port: 3000
+
 defaults:
   runtime: tmux
   agent: claude-code
   workspace: worktree
   notifiers:
     - desktop
+
 projects:
   swarm:
     name: swarm
     sessionPrefix: swa
-    repo: darwinposo
+    repo: darwinposo/swarm
     path: ~/projects/github/Swarm
     defaultBranch: main
+
+    tracker:
+      plugin: github
+
+    agentRules: |
+      You are a coding agent working on the darwinposo/swarm project.
+
+      ## Git Workflow
+      - Always work on the feature branch you were given — never commit to main.
+      - Use conventional commit messages: feat:, fix:, chore:, docs:, test:, refactor:
+      - Keep commits focused and atomic.
+      - Push your branch and open a PR when the implementation is ready.
+
+      ## Code Quality
+      - Write clean, readable code with clear intent.
+      - Add tests for new functionality.
+      - Handle errors gracefully — no silent failures.
+      - Run any available linting/tests before pushing.
+
+      ## PR Guidelines
+      - Title: short and descriptive (under 70 chars).
+      - Body: explain what changed and why, link the issue.
+      - One issue per PR — keep scope focused.
+
+      ## Communication
+      - If you're blocked, say so clearly in the session output.
+      - If the issue is ambiguous, make your best judgement and note assumptions in the PR.
+
+    reactions:
+      ci-failed:
+        auto: true
+        action: send-to-agent
+        retries: 2
+
+      changes-requested:
+        auto: true
+        action: send-to-agent
+        escalateAfter: 2h
+
+      agent-stuck:
+        threshold: 15m
+        action: notify
+        priority: urgent

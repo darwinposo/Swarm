@@ -1,0 +1,77 @@
+name: Validate Config
+
+on:
+  push:
+    branches: [main, "feat/**", "fix/**"]
+    paths:
+      - "agent-orchestrator.yaml"
+  pull_request:
+    paths:
+      - "agent-orchestrator.yaml"
+
+jobs:
+  validate:
+    name: Validate agent-orchestrator.yaml
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check YAML syntax
+        uses: ibiqlik/action-yamllint@v3
+        with:
+          file_or_dir: agent-orchestrator.yaml
+          config_data: |
+            extends: default
+            rules:
+              line-length:
+                max: 120
+              truthy:
+                allowed-values: ['true', 'false']
+
+      - name: Validate required fields
+        run: |
+          python3 - <<'EOF'
+          import yaml, sys
+
+          with open("agent-orchestrator.yaml") as f:
+              config = yaml.safe_load(f)
+
+          errors = []
+
+          # Check top-level required fields
+          for field in ["projects"]:
+              if field not in config:
+                  errors.append(f"Missing required top-level field: {field}")
+
+          # Check each project
+          projects = config.get("projects", {})
+          if not projects:
+              errors.append("No projects defined")
+
+          for project_id, project in projects.items():
+              for field in ["repo", "path", "defaultBranch"]:
+                  if field not in project:
+                      errors.append(f"Project '{project_id}' missing required field: {field}")
+
+              # Validate repo format (owner/name)
+              repo = project.get("repo", "")
+              if repo and "/" not in repo:
+                  errors.append(f"Project '{project_id}': repo must be 'owner/name' format, got: {repo}")
+
+          if errors:
+              print("Config validation FAILED:")
+              for e in errors:
+                  print(f"  ✗ {e}")
+              sys.exit(1)
+          else:
+              print(f"Config validation PASSED: {len(projects)} project(s) defined")
+              for pid, p in projects.items():
+                  print(f"  ✓ {pid}: {p.get('repo', '?')} (branch: {p.get('defaultBranch', '?')})")
+          EOF
+
+      - name: Check for placeholder values
+        run: |
+          if grep -E "(owner/repo|your-team-id|example\.com)" agent-orchestrator.yaml; then
+            echo "::warning::Config contains placeholder values — update before use"
+          fi
