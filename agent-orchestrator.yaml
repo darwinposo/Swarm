@@ -1,0 +1,16 @@
+dataDir: ao status
+worktreeDir: ~/.worktrees
+port: 3000
+defaults:
+  runtime: tmux
+  agent: claude-code
+  workspace: worktree
+  notifiers:
+    - desktop
+projects:
+  swarm:
+    name: swarm
+    sessionPrefix: swa
+    repo: darwinposo
+    path: ~/projects/github/Swarm
+    defaultBranch: main
